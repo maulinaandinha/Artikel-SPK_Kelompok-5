@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Data Lengkap (412 Lansia) — SPK Risiko Jatuh Lansia DM</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="pill-navbar" aria-label="Navigasi Utama">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">SPK</span>
+        <div>
+          <p class="brand-title">Skrining Risiko Jatuh Lansia DM</p>
+          <p class="brand-sub">Weighted Product &amp; Random Forest</p>
+        </div>
+      </div>
+      <div class="nav-links">
+        <a href="index.html" class="nav-pill">Perhitungan</a>
+        <a href="data.html" class="nav-pill active">Data Lengkap</a>
+        <a href="wp-rf.html" class="nav-pill">WP &amp; Random Forest</a>
+      </div>
+    </nav>
+
+    <div class="demo-banner" role="note">
+      <span aria-hidden="true">&#9888;&#65039;</span>
+      <div>
+        <strong>Purwarupa Demonstrasi Akademik:</strong> Dataset bersumber dari <code>DATA_KUANTITATIF_ACAK_10fitur.csv</code> (412 lansia DM) yang telah melalui perhitungan awal dan disimpan pada basis data SQLite <code>spk.db</code>.
+      </div>
+    </div>
+
+    <header class="page-header">
+      <h1 class="page-title">Data Lengkap Lansia Diabetes Melitus</h1>
+      <p class="page-desc">
+        Eksplorasi 412 data responden lengkap dengan nilai 10 kriteria, skor <em>V</em>, probabilitas <em>P<sub>RF</sub></em>, kategori risiko, dan peringkat prioritas.
+      </p>
+    </header>
+
+    <section class="clay-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Tabel Dataset SQLite (412 Record)</h2>
+          <p id="db-status" class="card-subtitle">Memuat data dari basis data...</p>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="load-db-btn" class="btn btn-primary">
+            Muat Data dari Database
+          </button>
+          <button type="button" id="export-csv-btn" class="btn btn-sky">
+            Ekspor CSV
+          </button>
+        </div>
+      </div>
+
+      <div class="metrics-grid" id="summary-tiles">
+        <div class="stat-tile sky">
+          <div class="stat-label">Total Data</div>
+          <div id="stat-total" class="stat-value">-</div>
+          <div class="stat-note">Record lansia DM</div>
+        </div>
+        <div class="stat-tile high">
+          <div class="stat-label">Kategori Gabungan Tinggi</div>
+          <div id="stat-high-final" class="stat-value">-</div>
+          <div class="stat-note">WP atau RF Risiko Tinggi</div>
+        </div>
+        <div class="stat-tile lavender">
+          <div class="stat-label">Risiko Tinggi WP (V &lt; 0,4126)</div>
+          <div id="stat-high-wp" class="stat-value">-</div>
+          <div class="stat-note">Ambang &theta; = 0,4126</div>
+        </div>
+        <div class="stat-tile low">
+          <div class="stat-label">Risiko Rendah (Gabungan)</div>
+          <div id="stat-low-final" class="stat-value">-</div>
+          <div class="stat-note">Aman di kedua metode</div>
+        </div>
+      </div>
+
+      <div class="table-toolbar">
+        <input
+          type="search"
+          id="search-input"
+          class="search-pill"
+          placeholder="Cari nomor data (mis. 301), usia, atau kategori..."
+          aria-label="Cari data lansia"
+        />
+        <div class="btn-row">
+          <label for="page-size-select" style="font-size: 0.84rem; font-weight: 700; color: var(--text-secondary); align-self: center;">
+            Tampilkan:
+          </label>
+          <select id="page-size-select" class="clay-input" style="width: auto; border-radius: 999px; padding: 8px 16px;">
+            <option value="15">15 baris</option>
+            <option value="25" selected>25 baris</option>
+            <option value="50">50 baris</option>
+            <option value="412">Semua (412)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="clay-table">
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="id">Data ke-</th>
+              <th class="sortable" data-sort="rank_wp">Peringkat</th>
+              <th class="sortable" data-sort="Age">Age</th>
+              <th class="sortable" data-sort="FES_I">FES_I</th>
+              <th class="sortable" data-sort="Duration_DM">DM (th)</th>
+              <th class="sortable" data-sort="HBA1C">HbA1c</th>
+              <th class="sortable" data-sort="Numb_falling">Jatuh</th>
+              <th class="sortable" data-sort="pain_NRS">Nyeri</th>
+              <th class="sortable" data-sort="DPN_level">DPN</th>
+              <th class="sortable" data-sort="Muscle_strength">Otot</th>
+              <th class="sortable" data-sort="TUG">TUG</th>
+              <th class="sortable" data-sort="CTSIB_TOT">CTSIB</th>
+              <th class="sortable" data-sort="v_score">Skor V</th>
+              <th class="sortable" data-sort="p_rf_pct">P<sub>RF</sub></th>
+              <th class="sortable" data-sort="final_category">Kategori Akhir</th>
+            </tr>
+          </thead>
+          <tbody id="data-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="pagination-bar">
+        <span id="pagination-info">-</span>
+        <div class="btn-row">
+          <button type="button" id="prev-page-btn" class="btn">Sebelumnya</button>
+          <button type="button" id="next-page-btn" class="btn">Berikutnya</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    (function () {
+      const loadBtn = document.getElementById("load-db-btn");
+      const exportBtn = document.getElementById("export-csv-btn");
+      const dbStatus = document.getElementById("db-status");
+      const searchInput = document.getElementById("search-input");
+      const pageSizeSelect = document.getElementById("page-size-select");
+      const tbody = document.getElementById("data-tbody");
+      const paginationInfo = document.getElementById("pagination-info");
+      const prevBtn = document.getElementById("prev-page-btn");
+      const nextBtn = document.getElementById("next-page-btn");
+
+      let allRecords = [];
+      let filteredRecords = [];
+      let sortKey = "id";
+      let sortAsc = true;
+      let currentPage = 1;
+
+      function fmt(val, digits = 2) {
+        return Number(val).toFixed(digits).replace(".", ",");
+      }
+
+      function badgeHtml(cat) {
+        const isHigh = cat === "Risiko Tinggi";
+        const icon = isHigh ? "&#9888;&#65039;" : "&#9989;";
+        return `<span class="risk-badge sm ${isHigh ? "high" : "low"}">${icon} ${cat}</span>`;
+      }
+
+      function applyFilterAndSort() {
+        const q = searchInput.value.trim().toLowerCase();
+        filteredRecords = allRecords.filter((r) => {
+          if (!q) return true;
+          return (
+            String(r.id).includes(q) ||
+            String(r.rank_wp).includes(q) ||
+            String(r.Age).includes(q) ||
+            r.final_category.toLowerCase().includes(q) ||
+            r.wp_category.toLowerCase().includes(q)
+          );
+        });
+
+        filteredRecords.sort((a, b) => {
+          const va = a[sortKey];
+          const vb = b[sortKey];
+          if (typeof va === "string") {
+            return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+          }
+          return sortAsc ? va - vb : vb - va;
+        });
+
+        currentPage = 1;
+        renderTable();
+      }
+
+      function renderTable() {
+        const pageSize = Number(pageSizeSelect.value);
+        const total = filteredRecords.length;
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        if (currentPage > totalPages) currentPage = totalPages;
+
+        const startIdx = (currentPage - 1) * pageSize;
+        const slice = filteredRecords.slice(startIdx, startIdx + pageSize);
+
+        tbody.innerHTML = "";
+        for (const r of slice) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><strong>#${r.id}</strong></td>
+            <td>${r.rank_wp}</td>
+            <td>${r.Age}</td>
+            <td>${r.FES_I}</td>
+            <td>${fmt(r.Duration_DM, 1)}</td>
+            <td>${fmt(r.HBA1C, 2)}</td>
+            <td>${r.Numb_falling}</td>
+            <td>${r.pain_NRS}</td>
+            <td>${fmt(r.DPN_level, 1)}</td>
+            <td>${fmt(r.Muscle_strength, 2)}</td>
+            <td>${fmt(r.TUG, 2)}</td>
+            <td>${fmt(r.CTSIB_TOT, 2)}</td>
+            <td><strong>${fmt(r.v_score, 4)}</strong></td>
+            <td>${fmt(r.p_rf_pct, 1)}%</td>
+            <td>${badgeHtml(r.final_category)}</td>
+          `;
+          tbody.appendChild(tr);
+        }
+
+        const endIdx = Math.min(startIdx + pageSize, total);
+        paginationInfo.textContent =
+          total === 0
+            ? "Tidak ada data yang cocok."
+            : `Menampilkan ${startIdx + 1}–${endIdx} dari ${total} data (Halaman ${currentPage}/${totalPages})`;
+        prevBtn.disabled = currentPage <= 1;
+        nextBtn.disabled = currentPage >= totalPages;
+      }
+
+      async function loadFromDb() {
+        loadBtn.disabled = true;
+        loadBtn.textContent = "Memuat...";
+        dbStatus.textContent = "Mengambil data dari SQLite (spk.db)...";
+        try {
+          const res = await window.SpkApi.getElderly("all");
+          allRecords = res.records || [];
+          const highFinal = allRecords.filter((r) => r.final_category === "Risiko Tinggi").length;
+          const highWp = allRecords.filter((r) => r.wp_category === "Risiko Tinggi").length;
+
+          document.getElementById("stat-total").textContent = allRecords.length;
+          document.getElementById("stat-high-final").textContent = highFinal;
+          document.getElementById("stat-high-wp").textContent = highWp;
+          document.getElementById("stat-low-final").textContent = allRecords.length - highFinal;
+
+          dbStatus.textContent = `Berhasil memuat ${allRecords.length} data lansia dari basis data SQLite.`;
+          applyFilterAndSort();
+        } catch (err) {
+          dbStatus.textContent = `Gagal memuat database: ${err.message}`;
+        } finally {
+          loadBtn.disabled = false;
+          loadBtn.textContent = "Muat Data dari Database";
+        }
+      }
+
+      loadBtn.addEventListener("click", loadFromDb);
+      searchInput.addEventListener("input", applyFilterAndSort);
+      pageSizeSelect.addEventListener("change", () => {
+        currentPage = 1;
+        renderTable();
+      });
+
+      prevBtn.addEventListener("click", () => {
+        if (currentPage > 1) {
+          currentPage--;
+          renderTable();
+        }
+      });
+
+      nextBtn.addEventListener("click", () => {
+        const pageSize = Number(pageSizeSelect.value);
+        const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
+        if (currentPage < totalPages) {
+          currentPage++;
+          renderTable();
+        }
+      });
+
+      document.querySelectorAll("th.sortable").forEach((th) => {
+        th.addEventListener("click", () => {
+          const key = th.dataset.sort;
+          if (sortKey === key) {
+            sortAsc = !sortAsc;
+          } else {
+            sortKey = key;
+            sortAsc = true;
+          }
+          applyFilterAndSort();
+        });
+      });
+
+      exportBtn.addEventListener("click", () => {
+        if (!filteredRecords.length) return;
+        const headers = [
+          "Data_ke",
+          "Peringkat_WP",
+          "Age",
+          "FES_I",
+          "Duration_DM",
+          "HBA1C",
+          "Numb_falling",
+          "pain_NRS",
+          "DPN_level",
+          "Muscle_strength",
+          "TUG",
+          "CTSIB_TOT",
+          "Skor_V",
+          "P_RF_Pct",
+          "Kategori_WP",
+          "Kategori_RF",
+          "Kategori_Akhir",
+        ];
+        const rows = filteredRecords.map((r) => [
+          r.id,
+          r.rank_wp,
+          r.Age,
+          r.FES_I,
+          r.Duration_DM,
+          r.HBA1C,
+          r.Numb_falling,
+          r.pain_NRS,
+          r.DPN_level,
+          r.Muscle_strength,
+          r.TUG,
+          r.CTSIB_TOT,
+          r.v_score,
+          r.p_rf_pct,
+          r.wp_category,
+          r.rf_category,
+          r.final_category,
+        ]);
+        window.SpkApi.downloadCsv("data_lengkap_lansia_dm.csv", headers, rows);
+      });
+
+      loadFromDb();
+    })();
+  </script>
+</body>
+</html>

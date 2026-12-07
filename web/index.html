@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Perhitungan Skrining — SPK Risiko Jatuh Lansia DM</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="pill-navbar" aria-label="Navigasi Utama">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">SPK</span>
+        <div>
+          <p class="brand-title">Skrining Risiko Jatuh Lansia DM</p>
+          <p class="brand-sub">Weighted Product &amp; Random Forest</p>
+        </div>
+      </div>
+      <div class="nav-links">
+        <a href="index.html" class="nav-pill active">Perhitungan</a>
+        <a href="data.html" class="nav-pill">Data Lengkap</a>
+        <a href="wp-rf.html" class="nav-pill">WP &amp; Random Forest</a>
+      </div>
+    </nav>
+
+    <header class="page-header">
+      <h1 class="page-title">Simulasi Skrining Risiko Jatuh Individu</h1>
+      <p class="page-desc">
+        Masukkan 10 parameter klinis dan fisik lansia penderita Diabetes Melitus (mendukung desimal titik maupun koma), atau gunakan tombol profil contoh untuk pengujian cepat.
+      </p>
+    </header>
+
+    <div class="two-col-grid">
+      <!-- Kolom Kiri: Formulir Input 10 Kriteria -->
+      <section class="clay-card no-print" aria-labelledby="form-heading">
+        <div class="card-header">
+          <div>
+            <h2 id="form-heading" class="card-title">Input 10 Kriteria (C1–C10)</h2>
+            <p class="card-subtitle">Rentang validasi mengacu pada dataset dan Artikel SPK.</p>
+          </div>
+        </div>
+
+        <div class="clay-subcard" style="margin-bottom: 16px;">
+          <div style="font-size: 0.82rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 8px;">
+            Isi Contoh Profil Cepat:
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-high" data-preset="data_301">
+              Data ke-301 (Risiko Tinggi)
+            </button>
+            <button type="button" class="btn btn-low" data-preset="data_397">
+              Data ke-397 (Risiko Rendah)
+            </button>
+            <button type="button" class="btn btn-lavender" data-preset="median">
+              Nilai Median (Tipikal)
+            </button>
+          </div>
+        </div>
+
+        <form id="screening-form" novalidate>
+          <div id="criteria-fields" class="criteria-grid"></div>
+
+          <div id="form-global-error" class="conflict-box hidden" style="background-color: var(--high-bg); border-color: var(--high-border); color: var(--high-text); margin-top: 14px; margin-bottom: 0;"></div>
+
+          <div class="btn-row" style="margin-top: 18px;">
+            <button type="submit" id="submit-btn" class="btn btn-primary" style="flex: 1 1 200px;">
+              Hitung Risiko Jatuh
+            </button>
+            <button type="button" id="reset-btn" class="btn">
+              Reset Formulir
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Kolom Kanan: Kartu Hasil Skrining -->
+      <section class="clay-card" aria-labelledby="result-heading">
+        <div class="card-header">
+          <div>
+            <h2 id="result-heading" class="card-title">Hasil Skrining Risiko</h2>
+            <p class="card-subtitle">Evaluasi gabungan WP (bobot RF) dan Random Forest.</p>
+          </div>
+          <button type="button" id="print-btn" class="btn btn-sky no-print hidden">
+            Cetak Hasil
+          </button>
+        </div>
+
+        <div id="result-placeholder" class="clay-subcard" style="text-align: center; padding: 36px 20px;">
+          <p style="margin: 0 0 8px; font-weight: 800; font-size: 1.05rem;">Belum Ada Hasil Perhitungan</p>
+          <p style="margin: 0; font-size: 0.88rem; color: var(--text-secondary);">
+            Lengkapi 10 kriteria di sebelah kiri atau pilih salah satu tombol <strong>Isi Contoh</strong> lalu tekan <strong>Hitung Risiko Jatuh</strong>.
+          </p>
+        </div>
+
+        <div id="result-content" class="hidden">
+          <div id="result-hero" class="result-hero">
+            <div class="result-hero-top">
+              <div>
+                <div style="font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase;">
+                  Kategori Akhir Skrining
+                </div>
+                <div id="final-badge" class="risk-badge" style="margin-top: 6px;"></div>
+              </div>
+              <div class="rank-block">
+                <div style="font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase;">
+                  Peringkat Prioritas
+                </div>
+                <div id="rank-display" style="font-size: 1.25rem; font-weight: 800; margin-top: 4px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="conflict-alert" class="conflict-box hidden"></div>
+
+          <div class="metrics-grid">
+            <div class="stat-tile sky">
+              <div class="stat-label">Skor WP (V)</div>
+              <div id="v-score-display" class="stat-value">-</div>
+              <div id="wp-method-note" class="stat-note">-</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Ambang Batas (&theta;)</div>
+              <div id="theta-display" class="stat-value">0,4126</div>
+              <div class="stat-note">V &lt; &theta; = Risiko Tinggi</div>
+            </div>
+            <div class="stat-tile lavender">
+              <div class="stat-label">Probabilitas RF (P<sub>RF</sub>)</div>
+              <div id="prf-display" class="stat-value">-</div>
+              <div id="rf-method-note" class="stat-note">-</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Vektor S / S<sub>max</sub></div>
+              <div id="s-score-display" class="stat-value">-</div>
+              <div id="smax-note" class="stat-note">S<sub>max</sub> = 1,3759</div>
+            </div>
+          </div>
+
+          <div style="margin-bottom: 20px;">
+            <h3 style="margin: 0 0 10px; font-size: 1rem; font-weight: 800;">
+              3 Faktor Paling Memperburuk Skor Risiko
+            </h3>
+            <div id="top-factors-list" class="factor-list"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bagian bawah selebar halaman: tabel rincian + cara perhitungan -->
+    <section id="calc-section" class="clay-card hidden" style="margin-top: 20px;">
+      <h2 class="card-title" style="margin-bottom: 14px;">Rincian Perhitungan</h2>
+
+      <h3 style="margin: 0 0 10px; font-size: 1rem; font-weight: 800;">
+        Rincian Skala (1–5) &amp; Kontribusi Kriteria
+      </h3>
+      <div class="table-wrap">
+        <table class="clay-table">
+          <thead>
+            <tr>
+              <th>Kode</th>
+              <th>Kriteria</th>
+              <th>Jenis</th>
+              <th>Nilai</th>
+              <th>Skala (1–5)</th>
+              <th>Bobot (w<sub>j</sub>)</th>
+              <th>Faktor WP</th>
+            </tr>
+          </thead>
+          <tbody id="breakdown-tbody"></tbody>
+        </table>
+      </div>
+
+      <h3 style="margin: 24px 0 10px; font-size: 1rem; font-weight: 800;">
+        Cara Perhitungan Hasil Skrining
+      </h3>
+      <div id="calc-steps" style="font-size: 0.9rem; line-height: 1.6;"></div>
+    </section>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/validate.js"></script>
+  <script>
+    (function () {
+      const fieldsContainer = document.getElementById("criteria-fields");
+      const form = document.getElementById("screening-form");
+      const globalErrorEl = document.getElementById("form-global-error");
+      const submitBtn = document.getElementById("submit-btn");
+      const resetBtn = document.getElementById("reset-btn");
+      const printBtn = document.getElementById("print-btn");
+
+      const resultPlaceholder = document.getElementById("result-placeholder");
+      const resultContent = document.getElementById("result-content");
+      const resultHero = document.getElementById("result-hero");
+      const finalBadge = document.getElementById("final-badge");
+      const rankDisplay = document.getElementById("rank-display");
+      const conflictAlert = document.getElementById("conflict-alert");
+      const vScoreDisplay = document.getElementById("v-score-display");
+      const wpMethodNote = document.getElementById("wp-method-note");
+      const thetaDisplay = document.getElementById("theta-display");
+      const prfDisplay = document.getElementById("prf-display");
+      const rfMethodNote = document.getElementById("rf-method-note");
+      const sScoreDisplay = document.getElementById("s-score-display");
+      const smaxNote = document.getElementById("smax-note");
+      const topFactorsList = document.getElementById("top-factors-list");
+      const breakdownTbody = document.getElementById("breakdown-tbody");
+      const calcSteps = document.getElementById("calc-steps");
+      const calcSection = document.getElementById("calc-section");
+
+      let presets = window.SpkValidate.DEFAULT_PRESETS;
+
+      function fmtId(num, digits = 4) {
+        return Number(num).toFixed(digits).replace(".", ",");
+      }
+
+      function renderCriteriaInputs() {
+        fieldsContainer.innerHTML = "";
+        for (const spec of window.SpkValidate.CRITERIA_SPECS) {
+          const group = document.createElement("div");
+          group.className = "field-group";
+          group.id = `group-${spec.name}`;
+
+          const typeClass = spec.type === "Benefit" ? "benefit" : "cost";
+          group.innerHTML = `
+            <div class="field-head">
+              <label class="field-title" for="input-${spec.name}">
+                <span class="code-chip">${spec.code}</span>
+                <span>${spec.label}</span>
+              </label>
+              <span class="type-chip ${typeClass}">${spec.type}</span>
+            </div>
+            <input
+              type="text"
+              inputmode="decimal"
+              id="input-${spec.name}"
+              name="${spec.name}"
+              class="clay-input"
+              placeholder="Contoh: ${String(window.SpkValidate.DEFAULT_PRESETS.median[spec.name]).replace(".", ",")}"
+              aria-describedby="hint-${spec.name} err-${spec.name}"
+            />
+            <div id="hint-${spec.name}" class="field-hint">${spec.hint}</div>
+            <div id="err-${spec.name}" class="field-error" role="alert"></div>
+          `;
+          fieldsContainer.appendChild(group);
+
+          const inputEl = group.querySelector("input");
+          inputEl.addEventListener("input", () => {
+            const res = window.SpkValidate.validateField(spec, inputEl.value);
+            if (inputEl.value.trim() === "" || res.valid) {
+              clearFieldError(spec.name);
+            } else {
+              setFieldError(spec.name, res.error);
+            }
+          });
+        }
+      }
+
+      function setFieldError(name, message) {
+        const group = document.getElementById(`group-${name}`);
+        const input = document.getElementById(`input-${name}`);
+        const err = document.getElementById(`err-${name}`);
+        if (group) group.classList.add("has-error");
+        if (input) input.classList.add("is-invalid");
+        if (err) {
+          err.textContent = message;
+          err.classList.add("visible");
+        }
+      }
+
+      function clearFieldError(name) {
+        const group = document.getElementById(`group-${name}`);
+        const input = document.getElementById(`input-${name}`);
+        const err = document.getElementById(`err-${name}`);
+        if (group) group.classList.remove("has-error");
+        if (input) input.classList.remove("is-invalid");
+        if (err) {
+          err.textContent = "";
+          err.classList.remove("visible");
+        }
+      }
+
+      function clearAllErrors() {
+        globalErrorEl.classList.add("hidden");
+        globalErrorEl.textContent = "";
+        for (const spec of window.SpkValidate.CRITERIA_SPECS) {
+          clearFieldError(spec.name);
+        }
+      }
+
+      function getFormRawValues() {
+        const raw = {};
+        for (const spec of window.SpkValidate.CRITERIA_SPECS) {
+          const el = document.getElementById(`input-${spec.name}`);
+          raw[spec.name] = el ? el.value : "";
+        }
+        return raw;
+      }
+
+      function applyPreset(presetKey) {
+        const data = presets[presetKey]?.values || presets[presetKey];
+        if (!data) return;
+        clearAllErrors();
+        for (const spec of window.SpkValidate.CRITERIA_SPECS) {
+          const el = document.getElementById(`input-${spec.name}`);
+          if (el && data[spec.name] !== undefined) {
+            el.value = String(data[spec.name]);
+          }
+        }
+      }
+
+      function renderBadge(category) {
+        const isHigh = category === "Risiko Tinggi";
+        const icon = isHigh ? "&#9888;&#65039;" : "&#9989;";
+        return `${icon} <span>${category}</span>`;
+      }
+
+      function fmtNum(num) {
+        return String(Number(num)).replace(".", ",");
+      }
+
+      function renderCalculation(data) {
+        const th = 'style="text-align:left;padding:6px 8px;"';
+        const td = 'style="padding:6px 8px;white-space:nowrap;"';
+        let rows1 = "";
+        let rows2 = "";
+        for (const r of data.breakdown) {
+          const unclamped = 1 + (4 * (r.raw_value - r.scale_min)) / (r.scale_max - r.scale_min);
+          const clamped = unclamped < 1 || unclamped > 5;
+          rows1 += `<tr>
+            <td ${td}><span class="code-chip">${r.code}</span></td>
+            <td ${td}>1 + 4 &times; (${fmtNum(r.raw_value)} &minus; ${fmtNum(r.scale_min)}) / (${fmtNum(r.scale_max)} &minus; ${fmtNum(r.scale_min)})</td>
+            <td ${td}><strong>${fmtId(r.scaled_value, 4)}</strong>${clamped ? " (dibatasi 1&ndash;5)" : ""}</td>
+          </tr>`;
+          const expSign = r.exponent < 0 ? "&minus;" : "+";
+          rows2 += `<tr>
+            <td ${td}><span class="code-chip">${r.code}</span></td>
+            <td ${td}>${r.type}</td>
+            <td ${td}>${fmtId(r.scaled_value, 4)}<sup>${expSign}${fmtId(r.weight, 4)}</sup></td>
+            <td ${td}><strong>${fmtId(r.wp_factor, 4)}</strong></td>
+          </tr>`;
+        }
+        const sProduct = data.breakdown.map((r) => fmtId(r.wp_factor, 4)).join(" &times; ");
+        const wpHigh = data.wp_category === "Risiko Tinggi";
+        const rfHigh = data.rf_category === "Risiko Tinggi";
+
+        calcSteps.innerHTML = `
+          <h4 style="margin:0 0 4px;">Langkah 1 &ndash; Ubah nilai ke skala 1&ndash;5 (Min-Max)</h4>
+          <p style="margin:0 0 8px;">Rumus: <em>x&prime; = 1 + 4 &times; (x &minus; x<sub>min</sub>) / (x<sub>max</sub> &minus; x<sub>min</sub>)</em>. Hasil dibatasi antara 1 dan 5.</p>
+          <div class="table-wrap"><table class="clay-table"><thead><tr><th ${th}>Kode</th><th ${th}>Substitusi</th><th ${th}>x&prime;</th></tr></thead><tbody>${rows1}</tbody></table></div>
+
+          <h4 style="margin:18px 0 4px;">Langkah 2 &ndash; Faktor Weighted Product per kriteria</h4>
+          <p style="margin:0 0 8px;">Rumus: <em>x&prime;<sup>&plusmn;w</sup></em>. Kriteria <strong>Cost</strong> berpangkat negatif (&minus;w), kriteria <strong>Benefit</strong> berpangkat positif (+w). Bobot w diambil dari tabel di atas.</p>
+          <div class="table-wrap"><table class="clay-table"><thead><tr><th ${th}>Kode</th><th ${th}>Jenis</th><th ${th}>Perhitungan</th><th ${th}>Faktor</th></tr></thead><tbody>${rows2}</tbody></table></div>
+
+          <h4 style="margin:18px 0 4px;">Langkah 3 &ndash; Skor S (perkalian semua faktor)</h4>
+          <p style="margin:0;"><em>S = ${sProduct}</em><br><strong>S = ${fmtId(data.s_score, 4)}</strong></p>
+
+          <h4 style="margin:18px 0 4px;">Langkah 4 &ndash; Skor V (normalisasi terhadap S<sub>max</sub>)</h4>
+          <p style="margin:0;"><em>V = S / S<sub>max</sub> = ${fmtId(data.s_score, 4)} / ${fmtId(data.s_max, 4)}</em><br><strong>V = ${fmtId(data.v_score, 4)}</strong></p>
+
+          <h4 style="margin:18px 0 4px;">Langkah 5 &ndash; Keputusan metode WP</h4>
+          <p style="margin:0;">Jika V &lt; &theta; (${fmtId(data.theta, 4)}), maka risiko tinggi.<br>
+          ${fmtId(data.v_score, 4)} ${wpHigh ? "&lt;" : "&ge;"} ${fmtId(data.theta, 4)} &rarr; <strong>${data.wp_category}</strong></p>
+
+          <h4 style="margin:18px 0 4px;">Langkah 6 &ndash; Keputusan metode Random Forest</h4>
+          <p style="margin:0;">Sepuluh nilai x&prime; dari Langkah 1 dimasukkan ke model Random Forest (50 pohon keputusan). Probabilitas risiko tinggi P adalah rata-rata suara seluruh pohon. Jika P &ge; ${fmtId(data.rf_threshold, 2)}, maka risiko tinggi.<br>
+          P = ${fmtId(data.p_rf, 4)} (${fmtId(data.p_rf_pct, 1)}%) ${rfHigh ? "&ge;" : "&lt;"} ${fmtId(data.rf_threshold, 2)} &rarr; <strong>${data.rf_category}</strong></p>
+
+          <h4 style="margin:18px 0 4px;">Langkah 7 &ndash; Kategori akhir</h4>
+          <p style="margin:0;">Hasil akhir <strong>Risiko Tinggi</strong> bila salah satu metode (WP atau RF) menyatakan risiko tinggi, untuk mencegah kasus berisiko lolos dari skrining (false negative).<br>
+          WP: ${data.wp_category} &nbsp;|&nbsp; RF: ${data.rf_category} &rarr; <strong>${data.final_category}</strong></p>
+
+          <h4 style="margin:18px 0 4px;">Catatan &ndash; Kontribusi penalti (3 faktor utama)</h4>
+          <p style="margin:0;">Penalti tiap kriteria = w &times; ln(x&prime;) untuk Cost, atau w &times; ln(5 / x&prime;) untuk Benefit. Persentase kontribusi = penalti kriteria / total penalti seluruh kriteria. Tiga penalti terbesar ditampilkan pada bagian &ldquo;3 Faktor Paling Memperburuk Skor Risiko&rdquo;.</p>
+        `;
+      }
+
+      function renderResult(data) {
+        const isHigh = data.final_category === "Risiko Tinggi";
+        resultPlaceholder.classList.add("hidden");
+        resultContent.classList.remove("hidden");
+        printBtn.classList.remove("hidden");
+
+        resultHero.className = `result-hero ${isHigh ? "high" : "low"}`;
+        finalBadge.className = `risk-badge ${isHigh ? "high" : "low"}`;
+        finalBadge.innerHTML = renderBadge(data.final_category);
+
+        rankDisplay.textContent = `ke-${data.rank} dari ${data.total_compared}`;
+        vScoreDisplay.textContent = fmtId(data.v_score, 4);
+        wpMethodNote.textContent = `Keputusan WP: ${data.wp_category}`;
+        thetaDisplay.textContent = fmtId(data.theta, 4);
+        prfDisplay.textContent = `${fmtId(data.p_rf_pct, 1)}%`;
+        rfMethodNote.textContent = `Keputusan RF: ${data.rf_category}`;
+        sScoreDisplay.textContent = fmtId(data.s_score, 4);
+        smaxNote.textContent = `S_max = ${fmtId(data.s_max, 4)}`;
+
+        if (data.method_conflict && data.conflict_note) {
+          conflictAlert.textContent = data.conflict_note;
+          conflictAlert.classList.remove("hidden");
+        } else {
+          conflictAlert.classList.add("hidden");
+          conflictAlert.textContent = "";
+        }
+
+        // Top 3 factors
+        topFactorsList.innerHTML = "";
+        const maxShare = Math.max(
+          ...data.top_factors.map((f) => f.risk_share_pct),
+          1
+        );
+        data.top_factors.forEach((factor, idx) => {
+          const item = document.createElement("div");
+          item.className = "factor-item";
+          const widthPct = Math.min(100, Math.max(8, (factor.risk_share_pct / maxShare) * 100));
+          item.innerHTML = `
+            <div class="factor-top">
+              <span>#${idx + 1} [${factor.code}] ${factor.label} (${factor.type})</span>
+              <span>Kontribusi Penalti: ${fmtId(factor.risk_share_pct, 1)}%</span>
+            </div>
+            <div class="factor-bar-track">
+              <div class="factor-bar-fill" style="width: ${widthPct}%;"></div>
+            </div>
+            <div class="factor-reason">${factor.reason}</div>
+          `;
+          topFactorsList.appendChild(item);
+        });
+
+        // Breakdown table
+        breakdownTbody.innerHTML = "";
+        for (const row of data.breakdown) {
+          const tr = document.createElement("tr");
+          const typeClass = row.type === "Benefit" ? "benefit" : "cost";
+          tr.innerHTML = `
+            <td><span class="code-chip">${row.code}</span></td>
+            <td><strong>${row.name}</strong><br><span style="font-size:0.75rem;color:var(--text-secondary);">${row.label}</span></td>
+            <td><span class="type-chip ${typeClass}">${row.type}</span></td>
+            <td>${String(row.raw_value).replace(".", ",")} ${row.unit}</td>
+            <td><strong>${fmtId(row.scaled_value, 2)}</strong> / 5,00</td>
+            <td>${fmtId(row.weight, 4)}</td>
+            <td>${fmtId(row.wp_factor, 4)}</td>
+          `;
+          breakdownTbody.appendChild(tr);
+        }
+
+        renderCalculation(data);
+        calcSection.classList.remove("hidden");
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearAllErrors();
+
+        const rawValues = getFormRawValues();
+        const check = window.SpkValidate.validateAll(rawValues);
+        if (!check.isValid) {
+          for (const [field, msg] of Object.entries(check.errors)) {
+            setFieldError(field, msg);
+          }
+          globalErrorEl.textContent =
+            "Terdapat kriteria yang kosong atau di luar rentang validasi. Periksa kolom yang ditandai.";
+          globalErrorEl.classList.remove("hidden");
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Menghitung...";
+        try {
+          const result = await window.SpkApi.screenElderly(rawValues);
+          renderResult(result);
+        } catch (err) {
+          if (err.payload && err.payload.field_errors) {
+            for (const [field, msg] of Object.entries(err.payload.field_errors)) {
+              setFieldError(field, msg);
+            }
+          }
+          globalErrorEl.textContent = err.message || "Terjadi kesalahan saat menghitung.";
+          globalErrorEl.classList.remove("hidden");
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Hitung Risiko Jatuh";
+        }
+      });
+
+      resetBtn.addEventListener("click", () => {
+        form.reset();
+        clearAllErrors();
+        resultContent.classList.add("hidden");
+        calcSection.classList.add("hidden");
+        printBtn.classList.add("hidden");
+        resultPlaceholder.classList.remove("hidden");
+      });
+
+      printBtn.addEventListener("click", () => window.print());
+
+      document.querySelectorAll("[data-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+      });
+
+      renderCriteriaInputs();
+      window.SpkApi.getModelConfig()
+        .then((cfg) => {
+          if (cfg && cfg.presets) {
+            presets = cfg.presets;
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>

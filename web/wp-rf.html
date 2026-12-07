@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WP &amp; Random Forest — SPK Risiko Jatuh Lansia DM</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="pill-navbar" aria-label="Navigasi Utama">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">SPK</span>
+        <div>
+          <p class="brand-title">Skrining Risiko Jatuh Lansia DM</p>
+          <p class="brand-sub">Weighted Product &amp; Random Forest</p>
+        </div>
+      </div>
+      <div class="nav-links">
+        <a href="index.html" class="nav-pill">Perhitungan</a>
+        <a href="data.html" class="nav-pill">Data Lengkap</a>
+        <a href="wp-rf.html" class="nav-pill active">WP &amp; Random Forest</a>
+      </div>
+    </nav>
+
+    <div class="demo-banner" role="note">
+      <span aria-hidden="true">&#9888;&#65039;</span>
+      <div>
+        <strong>Transparansi Evaluasi Penelitian:</strong> Angka bobot kriteria, metrik uji pada 83 data uji, dan peringkat 412 lansia pada halaman ini direproduksi langsung dari model terlatih sesuai <em>Artikel SPK</em>.
+      </div>
+    </div>
+
+    <header class="page-header">
+      <h1 class="page-title">Evaluasi Metode Weighted Product &amp; Random Forest</h1>
+      <p class="page-desc">
+        Visualisasi bobot <em>feature importance</em> Gini, sebaran skor <em>V</em> terhadap ambang &theta; = 0,4126, perbandingan 3 konfigurasi metode, serta daftar peringkat prioritas lansia.
+      </p>
+    </header>
+
+    <div class="metrics-grid">
+      <div class="stat-tile sky">
+        <div class="stat-label">Ambang WP + RF (&theta;)</div>
+        <div id="kpi-theta-rf" class="stat-value">0,4126</div>
+        <div class="stat-note">80 lansia Risiko Tinggi WP (19,4%)</div>
+      </div>
+      <div class="stat-tile lavender">
+        <div class="stat-label">Ambang WP Sama Rata</div>
+        <div id="kpi-theta-eq" class="stat-value">0,4016</div>
+        <div class="stat-note">Bobot seragam w<sub>j</sub> = 0,1000</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-label">Rata-rata F1 (5-Fold CV)</div>
+        <div id="kpi-cv-f1" class="stat-value">0,777</div>
+        <div class="stat-note">50 pohon, min_samples_leaf=3</div>
+      </div>
+      <div class="stat-tile low">
+        <div class="stat-label">Skor Maksimum Teoretis</div>
+        <div id="kpi-smax" class="stat-value">1,3759</div>
+        <div class="stat-note">Rentang V dataset: 0,2802–0,7198</div>
+      </div>
+    </div>
+
+    <!-- Grafik Chart.js Lokal -->
+    <div class="charts-grid">
+      <section class="clay-card" style="margin-bottom: 0;">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Grafik Bobot Kriteria (Feature Importance RF)</h2>
+            <p class="card-subtitle">5 kriteria teratas (TUG, CTSIB_TOT, Age, Duration_DM, DPN_level) menyumbang ~74% bobot.</p>
+          </div>
+        </div>
+        <div class="chart-container">
+          <canvas id="weights-chart"></canvas>
+        </div>
+      </section>
+
+      <section class="clay-card" style="margin-bottom: 0;">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Sebaran Skor V (412 Lansia) &amp; Batas &theta;</h2>
+            <p class="card-subtitle">Merah koral: V &lt; 0,4126 (Risiko Tinggi) | Hijau mint: V &ge; 0,4126 (Risiko Rendah).</p>
+          </div>
+        </div>
+        <div class="chart-container">
+          <canvas id="v-dist-chart"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <!-- Tabel Bobot Kriteria (Tabel 2 Artikel) -->
+    <section class="clay-card" style="margin-top: 22px;">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Tabel Bobot Kriteria Hasil Random Forest (Tabel 2 Artikel)</h2>
+          <p class="card-subtitle">Diurutkan berdasarkan peringkat pengaruh terhadap pemisahan kelas risiko.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="clay-table">
+          <thead>
+            <tr>
+              <th>Peringkat Bobot</th>
+              <th>Kode</th>
+              <th>Kriteria</th>
+              <th>Jenis</th>
+              <th>Bobot RF (w<sub>j</sub>)</th>
+              <th>Persentase</th>
+              <th>Bobot Sama Rata</th>
+            </tr>
+          </thead>
+          <tbody id="weights-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tabel Evaluasi 3 Konfigurasi (Tabel 4 Artikel) -->
+    <section class="clay-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Perbandingan Kinerja pada 83 Data Uji (Tabel 4 Artikel)</h2>
+          <p class="card-subtitle">Data uji terdiri atas 17 lansia Risiko Tinggi dan 66 lansia Risiko Rendah.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="clay-table">
+          <thead>
+            <tr>
+              <th>Konfigurasi Metode</th>
+              <th>Ambang</th>
+              <th>TN</th>
+              <th>FP</th>
+              <th>FN</th>
+              <th>TP</th>
+              <th>Accuracy</th>
+              <th>Recall</th>
+              <th>Precision</th>
+              <th>F1-Score</th>
+              <th>AUC</th>
+            </tr>
+          </thead>
+          <tbody id="eval-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tabel Peringkat Prioritas Lansia -->
+    <section class="clay-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Peringkat Prioritas Skrining Lansia (Urut Skor V Terkecil)</h2>
+          <p id="rank-subtitle" class="card-subtitle">Peringkat 1 = skor V paling kecil (risiko jatuh paling tinggi).</p>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="export-rank-btn" class="btn btn-sky">
+            Ekspor Peringkat CSV
+          </button>
+        </div>
+      </div>
+
+      <div class="table-toolbar">
+        <div class="btn-row" role="group" aria-label="Filter Kategori Skor V">
+          <button type="button" class="btn is-selected" data-filter="all">
+            Semua (412)
+          </button>
+          <button type="button" class="btn btn-high" data-filter="high">
+            Hanya Risiko Tinggi (V &lt; &theta;)
+          </button>
+          <button type="button" class="btn btn-low" data-filter="low">
+            Hanya Risiko Rendah (V &ge; &theta;)
+          </button>
+        </div>
+        <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary);" id="filter-count-label">
+          Menampilkan 412 data
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="clay-table">
+          <thead>
+            <tr>
+              <th>Peringkat</th>
+              <th>Data ke-</th>
+              <th>Usia</th>
+              <th>TUG (dtk)</th>
+              <th>CTSIB_TOT</th>
+              <th>Skor V</th>
+              <th>P<sub>RF</sub></th>
+              <th>Kategori WP (V vs &theta;)</th>
+              <th>Kategori RF</th>
+              <th>Kategori Akhir (OR)</th>
+            </tr>
+          </thead>
+          <tbody id="ranking-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="pagination-bar">
+        <span id="rank-pagination-info">-</span>
+        <div class="btn-row">
+          <button type="button" id="rank-prev-btn" class="btn">Sebelumnya</button>
+          <button type="button" id="rank-next-btn" class="btn">Berikutnya</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/chart.umd.min.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/charts.js"></script>
+  <script>
+    (function () {
+      const weightsTbody = document.getElementById("weights-tbody");
+      const evalTbody = document.getElementById("eval-tbody");
+      const rankingTbody = document.getElementById("ranking-tbody");
+      const filterCountLabel = document.getElementById("filter-count-label");
+      const rankPaginationInfo = document.getElementById("rank-pagination-info");
+      const rankPrevBtn = document.getElementById("rank-prev-btn");
+      const rankNextBtn = document.getElementById("rank-next-btn");
+      const exportRankBtn = document.getElementById("export-rank-btn");
+
+      let currentFilter = "all";
+      let rankingRecords = [];
+      let rankPage = 1;
+      const PAGE_SIZE = 25;
+
+      function fmt(val, digits = 4) {
+        return Number(val).toFixed(digits).replace(".", ",");
+      }
+
+      function badgeHtml(cat) {
+        const isHigh = cat === "Risiko Tinggi";
+        const icon = isHigh ? "&#9888;&#65039;" : "&#9989;";
+        return `<span class="risk-badge sm ${isHigh ? "high" : "low"}">${icon} ${cat}</span>`;
+      }
+
+      function renderRankingPage() {
+        const total = rankingRecords.length;
+        const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        if (rankPage > totalPages) rankPage = totalPages;
+
+        const startIdx = (rankPage - 1) * PAGE_SIZE;
+        const slice = rankingRecords.slice(startIdx, startIdx + PAGE_SIZE);
+
+        rankingTbody.innerHTML = "";
+        for (const r of slice) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><strong>#${r.rank_wp}</strong></td>
+            <td>Data ke-${r.id}</td>
+            <td>${r.Age} th</td>
+            <td>${fmt(r.TUG, 2)}</td>
+            <td>${fmt(r.CTSIB_TOT, 2)}</td>
+            <td><strong>${fmt(r.v_score, 4)}</strong></td>
+            <td>${fmt(r.p_rf_pct, 1)}%</td>
+            <td>${badgeHtml(r.wp_category)}</td>
+            <td>${badgeHtml(r.rf_category)}</td>
+            <td>${badgeHtml(r.final_category)}</td>
+          `;
+          rankingTbody.appendChild(tr);
+        }
+
+        const endIdx = Math.min(startIdx + PAGE_SIZE, total);
+        rankPaginationInfo.textContent =
+          total === 0
+            ? "Tidak ada data."
+            : `Menampilkan ${startIdx + 1}–${endIdx} dari ${total} data (Halaman ${rankPage}/${totalPages})`;
+        rankPrevBtn.disabled = rankPage <= 1;
+        rankNextBtn.disabled = rankPage >= totalPages;
+      }
+
+      async function loadRanking(category) {
+        currentFilter = category;
+        rankPage = 1;
+        document.querySelectorAll("[data-filter]").forEach((b) => {
+          b.classList.toggle("is-selected", b.dataset.filter === category);
+        });
+
+        const res = await window.SpkApi.getElderly(category);
+        rankingRecords = (res.records || []).slice().sort((a, b) => a.rank_wp - b.rank_wp);
+        filterCountLabel.textContent = `Menampilkan ${rankingRecords.length} data`;
+        renderRankingPage();
+        return rankingRecords;
+      }
+
+      async function init() {
+        const [modelCfg, allRes] = await Promise.all([
+          window.SpkApi.getModelConfig(),
+          window.SpkApi.getElderly("all"),
+        ]);
+
+        const mp = modelCfg.model_params;
+        document.getElementById("kpi-theta-rf").textContent = fmt(mp.theta_wp_rf, 4);
+        document.getElementById("kpi-theta-eq").textContent = fmt(mp.theta_wp_equal, 4);
+        document.getElementById("kpi-cv-f1").textContent = fmt(mp.cv_f1_mean, 3);
+        document.getElementById("kpi-smax").textContent = fmt(mp.s_max_rounded, 4);
+
+        // Render charts
+        window.SpkCharts.renderWeightsChart(
+          document.getElementById("weights-chart"),
+          modelCfg.criteria
+        );
+        window.SpkCharts.renderVDistributionChart(
+          document.getElementById("v-dist-chart"),
+          allRes.records || [],
+          mp.theta_wp_rf
+        );
+
+        // Weights table sorted descending
+        const sortedCrit = [...modelCfg.criteria].sort((a, b) => b.weight - a.weight);
+        weightsTbody.innerHTML = "";
+        sortedCrit.forEach((c, idx) => {
+          const tr = document.createElement("tr");
+          const typeClass = c.type === "Benefit" ? "benefit" : "cost";
+          tr.innerHTML = `
+            <td><strong>${idx + 1}</strong></td>
+            <td><span class="code-chip">${c.code}</span></td>
+            <td><strong>${c.name}</strong> (${c.label})</td>
+            <td><span class="type-chip ${typeClass}">${c.type}</span></td>
+            <td><strong>${fmt(c.weight, 4)}</strong></td>
+            <td>${fmt(c.weight * 100, 2)}%</td>
+            <td>${fmt(c.weight_equal, 4)}</td>
+          `;
+          weightsTbody.appendChild(tr);
+        });
+
+        // Evaluation table
+        evalTbody.innerHTML = "";
+        for (const ev of modelCfg.evaluation) {
+          const tr = document.createElement("tr");
+          const thetaVal =
+            typeof ev.theta === "number" ? fmt(ev.theta, 4) : ev.theta;
+          const aucVal = ev.auc !== undefined ? fmt(ev.auc, 3) : "—";
+          tr.innerHTML = `
+            <td><strong>${ev.name}</strong></td>
+            <td>${thetaVal}</td>
+            <td>${ev.tn}</td>
+            <td>${ev.fp}</td>
+            <td>${ev.fn}</td>
+            <td>${ev.tp}</td>
+            <td>${fmt(ev.accuracy, 2)}%</td>
+            <td>${fmt(ev.recall, 2)}%</td>
+            <td>${fmt(ev.precision, 2)}%</td>
+            <td><strong>${fmt(ev.f1_score, 2)}%</strong></td>
+            <td>${aucVal}</td>
+          `;
+          evalTbody.appendChild(tr);
+        }
+
+        // Initial ranking
+        rankingRecords = (allRes.records || []).slice().sort((a, b) => a.rank_wp - b.rank_wp);
+        filterCountLabel.textContent = `Menampilkan ${rankingRecords.length} data`;
+        renderRankingPage();
+      }
+
+      document.querySelectorAll("[data-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => loadRanking(btn.dataset.filter));
+      });
+
+      rankPrevBtn.addEventListener("click", () => {
+        if (rankPage > 1) {
+          rankPage--;
+          renderRankingPage();
+        }
+      });
+
+      rankNextBtn.addEventListener("click", () => {
+        const totalPages = Math.max(1, Math.ceil(rankingRecords.length / PAGE_SIZE));
+        if (rankPage < totalPages) {
+          rankPage++;
+          renderRankingPage();
+        }
+      });
+
+      exportRankBtn.addEventListener("click", () => {
+        if (!rankingRecords.length) return;
+        const headers = [
+          "Peringkat_WP",
+          "Data_ke",
+          "Age",
+          "TUG",
+          "CTSIB_TOT",
+          "Skor_V",
+          "P_RF_Pct",
+          "Kategori_WP",
+          "Kategori_RF",
+          "Kategori_Akhir",
+        ];
+        const rows = rankingRecords.map((r) => [
+          r.rank_wp,
+          r.id,
+          r.Age,
+          r.TUG,
+          r.CTSIB_TOT,
+          r.v_score,
+          r.p_rf_pct,
+          r.wp_category,
+          r.rf_category,
+          r.final_category,
+        ]);
+        window.SpkApi.downloadCsv(
+          `peringkat_risiko_${currentFilter}.csv`,
+          headers,
+          rows
+        );
+      });
+
+      init().catch((err) => {
+        console.error(err);
+      });
+    })();
+  </script>
+</body>
+</html>
